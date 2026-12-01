@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { FISH_COUNT, SPECIAL_FISH_NAME } from "@shared/constants.js";
+import { FISH_COUNT } from "@shared/constants.js";
 import { snowUntilNextBrick } from "@shared/fort/fort.js";
 import { applyDrill } from "@shared/lake/engine.js";
 import type { DrillResponse, LakeKind, LakeProgress, VisitorSceneData, SceneDataObject } from "@shared/types/index.js";
