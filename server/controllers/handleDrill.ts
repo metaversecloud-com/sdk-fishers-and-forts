@@ -21,6 +21,7 @@ import {
   getSceneData,
   isDailyFinishedToday,
   lakeFor,
+  lockWindow,
   pendingBadges,
   rankOf,
   reconcileFortPieces,
@@ -96,7 +97,7 @@ export const handleDrill = async (req: Request, res: Response) => {
 
     // Compare-and-swap on this player's own lake: a double tap that raced is rejected, not double-counted.
     const drillLock = {
-      lockId: `ff-drill-${profileId}-${key}-${kind}-${state.seed}-${progress.drilled.length + progress.caught.length}`,
+      lockId: `ff-drill-${profileId}-${key}-${kind}-${state.seed}-${progress.drilled.length + progress.caught.length}-${lockWindow()}`,
       releaseLock: false,
     };
 

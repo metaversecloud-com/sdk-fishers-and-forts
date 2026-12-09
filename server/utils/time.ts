@@ -15,7 +15,13 @@ export const etDayKey = (now: Date = new Date()): string => {
 /** Injectable clock so rollover and the ET boundary are testable. */
 export const clock = { now: () => Date.now() };
 
-export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Time window for lock ids. Topia keeps a lock until it is released, so a held lock (or one left behind
+ * by a failed write) would block that id forever; putting the window in the id lets it expire.
+ */
+export const lockWindow = (ms = 60_000) => Math.floor(clock.now() / ms) * ms;
+
+export const sleep =(ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Seeds are HMAC'd with the app secret so the lakes can't be computed from the (public) source code.
