@@ -7,9 +7,9 @@
  * key asset with one lookup.
  *
  * Topia locks only block while they are held, so a plain fetch → compute → write can still lose an
- * update. Fort writes therefore use a lock id derived from the fort state they were computed from and
- * keep it held (`releaseLock: false`): two writers that read the same state collide, and the loser
- * re-reads and recomputes. Each lock id is used once, so a held lock never blocks a later write.
+ * update. Fort writes therefore bump `fortWriteVersion` and lock on the version they read, keeping the
+ * lock held (`releaseLock: false`): two writers that read the same version collide, and the loser
+ * re-reads and recomputes. Every lock id also carries a time window so a lock can never block forever.
  */
 import {
   DEFAULT_FORT_GOAL,
@@ -23,7 +23,7 @@ import { Credentials } from "../types/index.js";
 import { Analytic, countAnalytic } from "./analytics.js";
 import { rankedEntries, topProfileIds } from "./leaderboard.js";
 import { standardizeError } from "./standardizeError.js";
-import { clock, etDayKey, sleep } from "./time.js";
+import { clock, etDayKey, lockWindow, sleep } from "./time.js";
 import { World } from "./topiaInit.js";
 
 /** The scene drop this request came from. Every instance is a scene drop, so a missing id is a setup error. */
@@ -58,6 +58,7 @@ export const defaultSceneData = (now: number): SceneDataObject => ({
   leaderboards: { tournament: {}, dailyLake: {}, fortBuilders: {}, yesterday: null },
   tournamentHistory: {},
   fortBuildersEpoch: 0,
+  fortWriteVersion: 0,
 });
 
 type WorldInstance = Awaited<ReturnType<typeof World.create>>;
@@ -131,7 +132,7 @@ const rollover = async (
       "leaderboards.yesterday": { dayKey: closedDay, tournament, dailyLake },
       tournamentHistory,
     },
-    { analytics, lock: { lockId: `ff-rollover-${sceneDropId}-${today}`, releaseLock: false } },
+    { analytics, lock: { lockId: `ff-rollover-${sceneDropId}-${today}-${lockWindow()}`, releaseLock: false } },
   );
 };
 
@@ -150,7 +151,7 @@ export const getSceneData = async (credentials: Credentials) => {
     if (!data?.fort) {
       try {
         await keyAsset.setDataObject(withDefaults(data || {}, now), {
-          lock: { lockId: `ff-scene-init-${sceneDropId}`, releaseLock: true },
+          lock: { lockId: `ff-scene-init-${sceneDropId}-${lockWindow()}`, releaseLock: true },
         });
       } catch (error) {
         console.warn("getSceneData: init lock busy, re-reading", error);
@@ -205,10 +206,13 @@ export const updateFortCAS = async <T>({
   let lastError: unknown;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const { patch, analytics, result } = compute(current);
-    const { fort, settings } = current;
-    const lockId = `ff-fort-${sceneDropId}-${fort.fortNumber}-${fort.worldSnow}-${fort.bricksPlaced}-${settings.fortGoal}-${settings.tournamentLakesPerDay}`;
+    const version = current.fortWriteVersion || 0;
+    const lockId = `ff-fort-${sceneDropId}-v${version}-${lockWindow()}`;
     try {
-      await keyAsset.updateDataObject(patch, { analytics, lock: { lockId, releaseLock: false } });
+      await keyAsset.updateDataObject(
+        { ...patch, fortWriteVersion: version + 1 },
+        { analytics, lock: { lockId, releaseLock: false } },
+      );
       return { data: withDefaults(await fetchData(keyAsset), clock.now()), result };
     } catch (error) {
       lastError = error;

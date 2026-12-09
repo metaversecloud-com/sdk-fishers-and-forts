@@ -145,6 +145,7 @@ export interface SceneDataObject {
   leaderboards: WorldLeaderboards;
   tournamentHistory: Record<string, string[]>; // dayKey -> final top-10 profileIds
   fortBuildersEpoch: number; // bumped by the admin Fort Builders reset
+  fortWriteVersion: number; // bumped by every fort compare-and-swap write, so each write gets a fresh lock id
 }
 
 // ───────────────────────── API payloads ─────────────────────────

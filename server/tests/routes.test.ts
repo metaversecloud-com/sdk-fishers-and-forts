@@ -9,7 +9,7 @@ import { generateLake } from "@shared/lake/engine.js";
 import { HOLE_COUNT } from "@shared/constants.js";
 import router from "../routes.js";
 import { BADGE_RULES } from "../utils/badges.js";
-import { clock, dailySeed, etDayKey, tournamentSeed } from "../utils/time.js";
+import { clock, dailySeed, etDayKey, lockWindow, tournamentSeed } from "../utils/time.js";
 
 const fake = require("../mocks/@rtsdk/topia");
 const store = fake.__store;
@@ -236,10 +236,29 @@ describe("Snow Fort", () => {
       injected = true;
       const w = sceneData();
       w.fort.worldSnow += 5;
-      store.locks.add(`ff-fort-${SCENE}-1-0-0-30000-10`);
+      w.fortWriteVersion = 1;
+      store.locks.add(`ff-fort-${SCENE}-v0-${lockWindow()}`);
     };
     await playLake("daily", dailySeed(today()));
     expect(sceneData().fort.worldSnow).toBe(19);
+  });
+
+  test("lakes that add no snow don't leave the fort lock stuck for the next player", async () => {
+    await playLake("daily", dailySeed(today()), 0, creds("p1", 1));
+    await playLake("daily", dailySeed(today()), 0, creds("p2", 2));
+    await playLake("daily", dailySeed(today()), 7, creds("p3", 3));
+    const w = sceneData();
+    expect(Object.keys(w.leaderboards.dailyLake)).toEqual(expect.arrayContaining(["p1", "p2", "p3"]));
+    expect(w.fort.worldSnow).toBeGreaterThan(0);
+    expect(w.fortWriteVersion).toBe(3);
+  });
+
+  test("a fort lock left behind expires when the time window moves on", async () => {
+    await get("/game-state");
+    store.locks.add(`ff-fort-${SCENE}-v0-${lockWindow()}`);
+    clock.now = () => DEC1 + 60_000;
+    await playLake("daily", dailySeed(today()));
+    expect(sceneData().fort.worldSnow).toBeGreaterThan(0);
   });
 });
 

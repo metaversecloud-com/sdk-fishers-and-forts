@@ -7,7 +7,7 @@ import type { VisitorDataObject, VisitorLifetime, VisitorSceneData } from "@shar
 import { Credentials } from "../types/index.js";
 import { standardizeError } from "./standardizeError.js";
 import { sceneKey } from "./sceneData.js";
-import { sleep } from "./time.js";
+import { lockWindow, sleep } from "./time.js";
 import { Visitor } from "./topiaInit.js";
 
 export const defaultLifetime = (): VisitorLifetime => ({
@@ -55,7 +55,7 @@ export const getVisitorData = async (credentials: Credentials, withDetails = fal
     const needsLifetime = !data?.lifetime;
 
     if (isEmpty || needsScene || needsLifetime) {
-      const lock = { lockId: `ff-visitor-init-${profileId}-${key}`, releaseLock: true };
+      const lock = { lockId: `ff-visitor-init-${profileId}-${key}-${lockWindow()}`, releaseLock: true };
       try {
         if (isEmpty) {
           await visitor.setDataObject(

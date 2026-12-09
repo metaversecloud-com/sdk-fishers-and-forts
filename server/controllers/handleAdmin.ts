@@ -12,6 +12,7 @@ import {
   fortSummaryOf,
   getCredentials,
   getSceneData,
+  lockWindow,
   newFort,
   reconcileFortPieces,
   updateFortCAS,
@@ -160,7 +161,7 @@ export const handleResetLeaderboard = async (req: Request, res: Response) => {
     const epoch = (data.fortBuildersEpoch || 0) + 1;
     await scene.keyAsset.updateDataObject(
       { "leaderboards.fortBuilders": {}, fortBuildersEpoch: epoch },
-      { lock: { lockId: `ff-reset-builders-${scene.sceneDropId}-${epoch}`, releaseLock: false } },
+      { lock: { lockId: `ff-reset-builders-${scene.sceneDropId}-${epoch}-${lockWindow()}`, releaseLock: false } },
     );
     return res.json({ success: true });
   } catch (error) {
