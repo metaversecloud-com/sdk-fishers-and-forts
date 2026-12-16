@@ -7,24 +7,16 @@
 # still using them keep working while the new set (iam.tf) takes over.
 # Remove this file once the ServiceAccounts use the new roles and SDK ECS is
 # gone from these accounts (EXP-556).
+#
+# Topia Prod is done: its ECS service moved to EKS (batch 3, Dec 2026) and the
+# pod uses the prod-account IRSA role, so its task-role grant is gone. That also
+# lets infra-terraform delete the task role (no DeleteConflict).
 
 locals {
   legacy_ecs_task_roles = {
-    topia_prod  = "topia-prod-fishforts0-task"
     stride_prod = "stride-prod-fishforts0-task"
     sspace_prod = "sspace-prod-fishforts0-task"
   }
-}
-
-resource "aws_iam_policy" "topia_prod_task_bucket" {
-  name        = "sdk-fishers-and-forts-task-bucket"
-  description = "Read/write access to sdk-fishers-and-forts for the fishforts0 ECS task"
-  policy      = data.aws_iam_policy_document.bucket_rw["fishforts0"].json
-}
-
-resource "aws_iam_role_policy_attachment" "topia_prod_task_bucket" {
-  role       = local.legacy_ecs_task_roles.topia_prod
-  policy_arn = aws_iam_policy.topia_prod_task_bucket.arn
 }
 
 resource "aws_iam_policy" "stride_prod_task_bucket" {
